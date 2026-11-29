@@ -1,7 +1,7 @@
 import type { PluginTheme, RpcOutput } from "@getpaseo/plugin";
 import type { PluginPopoverProps, PluginSidebarItemProps } from "@getpaseo/plugin/client";
 import { Icon } from "@getpaseo/plugin/client/react-native";
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import {
   Pressable,
   Text,
@@ -235,15 +235,53 @@ function layoutWidth(event: LayoutChangeEvent): number {
   return event.nativeEvent.layout.width;
 }
 
-export function HostStatusItem({ theme, openPopover }: PluginSidebarItemProps) {
+// Like a native tooltip: it waits for the pointer to rest, so passing over the footer stays quiet.
+const TOOLTIP_DELAY_MS = 500;
+
+function HostTooltip({ theme, label }: { theme: PluginTheme; label: string }) {
+  return (
+    <View
+      pointerEvents="none"
+      style={{
+        position: "absolute",
+        bottom: "100%",
+        left: 8,
+        marginBottom: 4,
+        zIndex: 10,
+        paddingHorizontal: 8,
+        paddingVertical: 4,
+        borderRadius: 6,
+        borderWidth: 1,
+        borderColor: theme.colors.border,
+        backgroundColor: theme.colors.surface2,
+      }}
+    >
+      <Text numberOfLines={1} style={{ color: theme.colors.foreground, fontSize: FONT_SIZE }}>
+        {label}
+      </Text>
+    </View>
+  );
+}
+
+export function HostStatusItem({ theme, host, openPopover }: PluginSidebarItemProps) {
   const { data } = useHostStats();
   const [available, setAvailable] = useState<number | null>(null);
   const [measuredSlot, setMeasuredSlot] = useState<number | null>(null);
+  const [hovered, setHovered] = useState(false);
+  const [tooltip, setTooltip] = useState(false);
   const onAvailable = useCallback((e: LayoutChangeEvent) => setAvailable(layoutWidth(e)), []);
   const onTemplate = useCallback((e: LayoutChangeEvent) => {
     const width = Math.ceil(layoutWidth(e));
     setMeasuredSlot((current) => Math.max(current ?? 0, width));
   }, []);
+  useEffect(() => {
+    if (!hovered) {
+      setTooltip(false);
+      return;
+    }
+    const timer = setTimeout(() => setTooltip(true), TOOLTIP_DELAY_MS);
+    return () => clearTimeout(timer);
+  }, [hovered]);
 
   // Like the built-in usage summary: nothing until there is something to show.
   if (!data) return null;
@@ -252,36 +290,44 @@ export function HostStatusItem({ theme, openPopover }: PluginSidebarItemProps) {
   const layout = chooseLayout(available, metrics, slotWidth);
 
   return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={describe(data)}
-      onPress={() => openPopover(HostPopover)}
-      style={triggerStyle(theme)}
-    >
-      <View
-        style={{ flex: 1, minWidth: 0, flexDirection: "row", alignItems: "center", overflow: "hidden" }}
-        onLayout={onAvailable}
+    <View style={{ width: "100%" }}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={`${host.label}: ${describe(data)}`}
+        onPress={() => {
+          setHovered(false);
+          openPopover(HostPopover);
+        }}
+        onHoverIn={() => setHovered(true)}
+        onHoverOut={() => setHovered(false)}
+        style={triggerStyle(theme)}
       >
-        <MetricLine theme={theme} layout={layout} slotWidth={slotWidth} />
-      </View>
-      {/* Off-screen templates fix the slot width once, independent of live values. */}
-      <View
-        pointerEvents="none"
-        accessibilityElementsHidden
-        importantForAccessibility="no-hide-descendants"
-        style={{ position: "absolute", top: 0, left: 0, width: 10_000, opacity: 0 }}
-      >
-        {SLOT_TEMPLATES.map((template) => (
-          <Text
-            key={template}
-            onLayout={onTemplate}
-            style={{ alignSelf: "flex-start", fontSize: FONT_SIZE, fontVariant: ["tabular-nums"] }}
-          >
-            {template}
-          </Text>
-        ))}
-      </View>
-    </Pressable>
+        <View
+          style={{ flex: 1, minWidth: 0, flexDirection: "row", alignItems: "center", overflow: "hidden" }}
+          onLayout={onAvailable}
+        >
+          <MetricLine theme={theme} layout={layout} slotWidth={slotWidth} />
+        </View>
+        {/* Off-screen templates fix the slot width once, independent of live values. */}
+        <View
+          pointerEvents="none"
+          accessibilityElementsHidden
+          importantForAccessibility="no-hide-descendants"
+          style={{ position: "absolute", top: 0, left: 0, width: 10_000, opacity: 0 }}
+        >
+          {SLOT_TEMPLATES.map((template) => (
+            <Text
+              key={template}
+              onLayout={onTemplate}
+              style={{ alignSelf: "flex-start", fontSize: FONT_SIZE, fontVariant: ["tabular-nums"] }}
+            >
+              {template}
+            </Text>
+          ))}
+        </View>
+      </Pressable>
+      {tooltip ? <HostTooltip theme={theme} label={host.label} /> : null}
+    </View>
   );
 }
 
@@ -400,7 +446,7 @@ function DiskSection({ theme, disks }: { theme: PluginTheme; disks: HostStats["d
   );
 }
 
-function HostPopover({ theme, layout }: PluginPopoverProps) {
+function HostPopover({ theme, layout, host }: PluginPopoverProps) {
   const { data } = useHostStats();
   const rootStyle = {
     gap: 10,
@@ -421,8 +467,9 @@ function HostPopover({ theme, layout }: PluginPopoverProps) {
   return (
     <View style={rootStyle}>
       <View style={{ gap: 2 }}>
-        <Text style={{ color: theme.colors.foreground, fontSize: FONT_SIZE + 1 }}>{data.hostname}</Text>
+        <Text style={{ color: theme.colors.foreground, fontSize: FONT_SIZE + 1 }}>{host.label}</Text>
         <Text style={{ color: theme.colors.foregroundMuted, fontSize: FONT_SIZE - 1 }}>
+          {host.label === data.hostname ? null : `${data.hostname} · `}
           up {formatUptime(data.uptimeSeconds)}
           {data.loadAverage ? ` · load ${data.loadAverage.map((n) => n.toFixed(2)).join(" ")}` : null}
         </Text>
