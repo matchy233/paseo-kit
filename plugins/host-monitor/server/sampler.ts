@@ -468,7 +468,7 @@ export function startSampler(): { read(): Promise<HostStats>; stop(): void } {
         uptimeSeconds: os.uptime(),
         cpuCount: cpus.length,
         cpuModel: cpus[0]?.model ?? "unknown",
-        loadAverage: [one, five, fifteen],
+        loadAverage: process.platform === "win32" ? null : [one, five, fifteen],
         memory,
         network: previousNet ? { rxTotalBytes: previousNet.rx, txTotalBytes: previousNet.tx } : null,
         disks,
