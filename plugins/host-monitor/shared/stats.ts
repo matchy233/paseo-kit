@@ -38,8 +38,7 @@ export const hostStatsRpc = defineRpc({
     uptimeSeconds: z.number(),
     cpuCount: z.number(),
     cpuModel: z.string(),
-    /** Null on Windows, which has no load average; Node reports zeros there. */
-    loadAverage: z.tuple([z.number(), z.number(), z.number()]).nullable(),
+    loadAverage: z.tuple([z.number(), z.number(), z.number()]),
     memory: memorySchema,
     network: z
       .object({ rxTotalBytes: z.number(), txTotalBytes: z.number() })

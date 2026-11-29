@@ -470,8 +470,8 @@ function HostPopover({ theme, layout, host }: PluginPopoverProps) {
         <Text style={{ color: theme.colors.foreground, fontSize: FONT_SIZE + 1 }}>{host.label}</Text>
         <Text style={{ color: theme.colors.foregroundMuted, fontSize: FONT_SIZE - 1 }}>
           {host.label === data.hostname ? null : `${data.hostname} · `}
-          up {formatUptime(data.uptimeSeconds)}
-          {data.loadAverage ? ` · load ${data.loadAverage.map((n) => n.toFixed(2)).join(" ")}` : null}
+          up {formatUptime(data.uptimeSeconds)} · load{" "}
+          {data.loadAverage.map((n) => n.toFixed(2)).join(" ")}
         </Text>
       </View>
       <PreviewRow
